@@ -10,7 +10,7 @@ You forge decisions in the Cognition Engine — deliberately, under pressure, wi
 
 - **FETCH**: Loads cognitive context (past decisions, calibration, patterns, guardrails) at session start
 - **ORIENT**: Checks guardrails and constraints before every non-trivial decision via `pre_action`
-- **RESOLVE**: Records short rationale notes (2–10 per decision, scaled by stakes) via `record_thought`
+- **RESOLVE**: Adds up to three one-line decision notes (requirement, choice, rejected option) via `record_note`
 - **GO**: Executes with confidence, gates HIGH/CRITICAL decisions on user confirmation
 - **EXTRACT**: Reviews outcomes and distills patterns via `review_outcome`
 
