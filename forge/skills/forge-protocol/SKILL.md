@@ -19,7 +19,7 @@ Use this protocol for non-trivial development decisions. Skip it for formatting,
 
 1. Call `get_session_context` once per session, before the first decision you log. Sessions with no decisions to log don't need it.
 2. Call `pre_action` before each MEDIUM or higher decision. Logging LOW decisions is optional (see Stakes Triage).
-3. Call the tools in sequence. Wait for `pre_action` to return a `decisionId` before calling `record_thought`, and make `record_thought` calls one at a time rather than in parallel, so each note is attached to the right decision and the notes stay in order.
+3. Call the tools in sequence. Wait for `pre_action` to return a `decisionId` before calling `record_note`, and make `record_note` calls one at a time rather than in parallel, so each note is attached to the right decision and the notes stay in order.
 4. Finalize with `update_decision`. Don't use `log_decision` for this, because it creates a duplicate record.
 5. If `pre_action` returns `allowed: false`, stop, explain the guardrail to the user, and wait for their direction.
 6. For HIGH and CRITICAL decisions, get the user's confirmation before executing (see Confirmation flow). The plugin's PreToolUse hook may also show a permission prompt for sensitive files; that prompt doesn't replace this step.
@@ -49,26 +49,16 @@ pre_action(action, category, stakes, confidence, reasons, agent_id, auto_record=
 
 Returns a `decisionId`, similar past decisions, guardrail results and calibration.
 
-### RESOLVE — Record the rationale
+### RESOLVE — Add decision notes
 
-Write short rationale notes with `record_thought`, one consideration per call. These are concise summaries for the decision log (the facts, constraints, trade-offs and eliminated options that drove the choice), not a transcript of internal reasoning.
-
-Good notes are short and specific:
-
-- `"Requirement: 2k writes/sec"`
-- `"Redis TTL covers expiry natively"`
-- `"Redis single-threaded limit (~50k writes/sec) is well above need"`
-- `"Memcached ruled out: no persistence"`
-- `"Risk: cache warm-up after restart; mitigated by lazy loading"`
+Add up to three one-line notes with `record_note`, one per call: the requirement, the choice, and one rejected option.
 
 Example:
 
 ```
-record_thought(text="Requirement: 10k concurrent users", decision_id=ID, agent_id="main")
-record_thought(text="Team works in Python, so Go and Rust are out", decision_id=ID, agent_id="main")
-record_thought(text="FastAPI is async-native; Django async support is newer", decision_id=ID, agent_id="main")
-record_thought(text="Process management handled by gunicorn with uvicorn workers", decision_id=ID, agent_id="main")
-record_thought(text="Matches the team's existing microservices", decision_id=ID, agent_id="main")
+record_note(text="Requirement: 10k concurrent users", decision_id=ID, agent_id="main")
+record_note(text="Choice: FastAPI with gunicorn-managed uvicorn workers", decision_id=ID, agent_id="main")
+record_note(text="Rejected: Go, since the team works in Python", decision_id=ID, agent_id="main")
 update_decision(id=ID, decision="FastAPI with gunicorn-managed uvicorn workers")
 ```
 
@@ -94,12 +84,12 @@ update_decision(id=ID, pattern="<the principle>")
 
 Classify before acting.
 
-| Level | Signal | Flow | Rationale notes |
-|-------|--------|------|-----------------|
-| **LOW** | Single file, easily reverted | Log only if it's a real design choice: ORIENT → RESOLVE → GO → EXTRACT | 2–3 |
-| **MEDIUM** | Multiple files, design choices | ORIENT → RESOLVE → GO → EXTRACT | 3–6 |
-| **HIGH** | Hard to reverse, wide blast radius | Confirmation flow below | 5–10, including risks |
-| **CRITICAL** | Irreversible or security-sensitive | Confirmation flow below | 5–10, including risks and alternatives |
+| Level | Signal | Flow |
+|-------|--------|------|
+| **LOW** | Single file, easily reverted | Log only if it's a real design choice: ORIENT → RESOLVE → GO → EXTRACT |
+| **MEDIUM** | Multiple files, design choices | ORIENT → RESOLVE → GO → EXTRACT |
+| **HIGH** | Hard to reverse, wide blast radius | Confirmation flow below |
+| **CRITICAL** | Irreversible or security-sensitive | Confirmation flow below |
 
 Signals:
 
@@ -114,14 +104,14 @@ Signals:
 2. Present the proposed choice to the user in chat: the decision, key reasons, risks and (for CRITICAL) the alternatives considered.
 3. Wait for the user's confirmation.
 4. Once approved, call `pre_action(..., auto_record=true)` to create the record and get a `decisionId`.
-5. Record the rationale notes and call `update_decision`.
+5. Add the decision notes and call `update_decision`.
 6. Do the work, then call `review_outcome`.
 
 If the user declines, don't create a record unless they ask for the rejected option to be logged.
 
 ## Agent Scoping
 
-Use one stable `agent_id` per agent: `main` for the top-level session, and the subagent's role (for example `reviewer`) for subagents. When several agents share one MCP connection, pass both `agent_id` and `decision_id` on every `record_thought` call so notes stay attached to the right decision.
+Use one stable `agent_id` per agent: `main` for the top-level session, and the subagent's role (for example `reviewer`) for subagents. When several agents share one MCP connection, pass both `agent_id` and `decision_id` on every `record_note` call so notes stay attached to the right decision.
 
 | Parameters | Tracker key | Use |
 |-----------|-------------|-----|
